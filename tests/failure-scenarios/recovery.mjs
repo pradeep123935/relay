@@ -8,7 +8,7 @@ async function request(method, path, status, key, payload, token) {
   const response = await fetch(base + path, { method, headers, body: JSON.stringify(payload) });
   if (path === "/events") lastTrace = response.headers.get("x-trace-id");
   assert.equal(response.status, status, method + ' ' + path + ' returned ' + response.status);
-  if (status !== 204 && response.ok) return response.json();
+  if (status !== 204 && response.ok && !path.endsWith('/replay')) return response.json();
 }
 
 import {execFileSync} from 'node:child_process';

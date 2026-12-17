@@ -1,1 +1,1 @@
-Flyway creates the management schema. V1 stores applications and API key digests. V2 stores event types, endpoints and subscriptions. V3 adds signing secrets, events, delivery jobs, attempt history and the outbox.
+Flyway creates the management schema. V1 stores applications and API key digests. V2 stores event types, endpoints and subscriptions. V3 adds signing secrets, events, delivery jobs, attempt history and the outbox. V4 adds replay keys, rate windows, circuit state and trace propagation.

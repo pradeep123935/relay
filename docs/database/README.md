@@ -25,3 +25,9 @@ Creating or updating an endpoint and replacing subscriptions share a transaction
 | management.outbox | Delivery and dead-letter notifications are retried until Kafka acknowledges them. |
 
 The endpoint signing secret is readable by the worker. Protect database access and encrypt secrets before deployment. Attempts and published rows have no automatic retention policy yet.
+
+## V4 recovery and tracing
+
+[Migration](../../services/management-service/src/main/resources/db/migration/V4__recovery_and_tracing.sql) adds a per-endpoint admission window and breaker, plus trace context on outbox rows and jobs. A probe references the current lease token. Stale responses cannot close an open circuit.
+
+A replay transaction locks the job, records a key unique to that delivery, advances cycle_start to the current attempt count, requeues the job and appends an outbox record. Attempt numbers remain monotonic. The current retry budget is based on attempts minus cycle_start.

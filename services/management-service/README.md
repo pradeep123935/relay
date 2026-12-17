@@ -32,6 +32,14 @@ Invalid input or unknown event types return 400. Missing or invalid keys return 
 
 The same key with different content returns 409. Unknown event types return 400. Endpoint creation returns signingSecret once. The API stores events even when Kafka is offline. Outbox publication is enabled in Compose. For standalone Java set KAFKA_ENABLED=true and KAFKA_BROKER=localhost:9092 with Kafka running.
 
+## Manual replay
+
+POST `/api/v1/deliveries/{id}/replay` with a bearer key and a fresh Idempotency-Key. Send no body. A 202 has no response body. A repeated key for that delivery returns 202 even after success. A different key requires FAILED status, an enabled endpoint and an unchanged URL. Conflicts return 409. Foreign delivery IDs return 404.
+
+Replay preserves the event ID, delivery ID, previous attempts and dead-letter record. The new cycle permits up to four more attempts. The receiver must still deduplicate completed side effects. Replay respects endpoint limits and an open breaker.
+
+POST /events and replay expose X-Trace-Id. Only the request that creates an outbox row has downstream spans. GET /metrics is unauthenticated for local Prometheus. Restrict access before deployment.
+
 ## Local development
 
 Run `docker compose up -d postgres` at the repository root. From this directory run `mvn spring-boot:run`. JDBC_URL defaults to jdbc:postgresql://localhost:5432/relay, user relay. Set POSTGRES_PASSWORD to match Compose if changed. Run `mvn test` for validation tests.

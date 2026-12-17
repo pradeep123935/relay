@@ -1,10 +1,43 @@
 openapi: "3.0.3"
 info:
   title: "Relay management"
-  version: "0.3.0"
+  version: "0.4.0"
 servers: [{"url":"http://localhost:8080"}]
 security: [{"bearer":[]}]
 paths:
+  /metrics:
+    get:
+      summary: Prometheus metrics for local monitoring
+      security: []
+      responses:
+        '200':
+          description: Aggregate application and queue metrics
+          content:
+            text/plain:
+              schema: {type: string}
+  /api/v1/deliveries/{id}/replay:
+    post:
+      summary: Requeue a failed delivery with its original event ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[!-~]{1,128}$'}
+      responses:
+        '202':
+          description: Queued or previously accepted with the same key
+        '400':
+          description: Invalid request key or delivery ID
+        '401':
+          description: Invalid application key
+        '404':
+          description: Delivery not found in this application
+        '409':
+          description: Requires a failed job at its original enabled endpoint
   /health:
     get:
       summary: "Process health"
