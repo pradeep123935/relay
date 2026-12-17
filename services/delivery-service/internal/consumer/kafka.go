@@ -7,6 +7,7 @@ import (
 	"github.com/pradeep123935/relay/services/delivery-service/internal/observability"
 	"go.opentelemetry.io/otel/trace"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -39,6 +40,9 @@ func Run(ctx context.Context, db *sql.DB, broker string) error {
 				}
 			}
 			child, span := observability.Start(ctx, parent, "relay.delivery.requested consume", trace.SpanKindConsumer)
+			if parent != "" && span.SpanContext().IsValid() && !strings.Contains(parent, span.SpanContext().TraceID().String()) {
+				log.Printf("trace discontinuity at %d:%d, header length %d", r.Partition, r.Offset, len(parent))
+			}
 			_, err := db.ExecContext(child, "UPDATE delivery.jobs SET status='READY',traceparent=$2 WHERE id=$1 AND status='QUEUED'", string(r.Value), observability.Parent(child))
 			span.End()
 			if err != nil {

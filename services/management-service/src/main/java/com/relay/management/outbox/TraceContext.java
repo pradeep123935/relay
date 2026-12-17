@@ -36,8 +36,9 @@ public class TraceContext extends OncePerRequestFilter {
 
     public static String current() {
         SpanContext span = Span.current().getSpanContext();
+        // Use the version 00 sampling bit across SDKs with different flag support.
         return span.isValid() ? "00-" + span.getTraceId() + "-" + span.getSpanId() + "-"
-                + span.getTraceFlags().asHex() : "";
+                + (span.isSampled() ? "01" : "00") : "";
     }
 
     private Span start(String parent, String operation, SpanKind kind) {

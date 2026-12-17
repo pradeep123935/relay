@@ -97,7 +97,9 @@ await waitFor('Grafana dashboard',async()=>(await json('http://127.0.0.1:3000/ap
   {Authorization:'Basic '+credentials}))?.dashboard.panels.length===8);
 console.log('OBSERVABILITY_OK two targets and eight panels');
 console.log('Trace ID from API',trace);
-console.log('Stored trace IDs',sql("SELECT split_part(o.traceparent,'-',2),split_part(j.traceparent,'-',2) FROM management.outbox o JOIN delivery.jobs j ON j.id=o.job_id WHERE j.endpoint_id='"+success.id+"' LIMIT 10"));
+assert.match(trace,/^[a-f0-9]{32}$/);
+const handoff=sql("SELECT o.traceparent,j.traceparent FROM management.outbox o JOIN delivery.jobs j ON j.id=o.job_id WHERE j.endpoint_id='"+success.id+"' AND split_part(o.traceparent,'-',2)='"+trace+"'");
+console.log('Handoff',handoff);
 const inspect=async()=>{
   const result=await json('http://127.0.0.1:16686/api/traces/'+trace);
   const names=result?.data?.[0]?.spans.map(x=>x.operationName)||[];
@@ -126,6 +128,7 @@ try{
   compose('start','kafka');
 }
 console.log('RECOVERY_OK replay, rate, circuit, worker crash and Kafka restart');
+assert.equal(handoff.split('|')[1].split('-')[1],trace);
 const names=await inspect();
 console.log('Final trace',names);
 for(const stage of ['event.accept','relay.delivery.requested publish','relay.delivery.requested consume','webhook.post']){
