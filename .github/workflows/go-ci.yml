@@ -11,6 +11,8 @@ jobs:
         with:
           go-version: '1.25'
           cache: false
+      - run: go mod tidy && cat go.mod go.sum
+        working-directory: services/delivery-service
       - run: go test -race ./...
         working-directory: services/delivery-service
       - run: go test -race ./...
