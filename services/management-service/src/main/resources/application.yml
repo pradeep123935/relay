@@ -10,3 +10,5 @@ spring:
     create-schemas: true
 relay:
   allow-mock: ${ALLOW_MOCK:false}
+  kafka-enabled: ${KAFKA_ENABLED:false}
+  broker: ${KAFKA_BROKER:localhost:9092}

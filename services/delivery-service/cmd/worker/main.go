@@ -1,15 +1,56 @@
 package main
 
 import (
-	"github.com/pradeep123935/relay/services/delivery-service/internal/health"
+	"context"
+	"database/sql"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
 	"time"
+
+	"github.com/pradeep123935/relay/services/delivery-service/internal/consumer"
+	"github.com/pradeep123935/relay/services/delivery-service/internal/health"
+	"github.com/pradeep123935/relay/services/delivery-service/internal/worker"
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	db, err := sql.Open("postgres", "connect_timeout=5 sslmode=disable")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(10)
+	broker := os.Getenv("KAFKA_BROKER")
+	if broker == "" {
+		broker = "localhost:9092"
+	}
+	sender := worker.NewSender(os.Getenv("WEBHOOK_HOSTS"), os.Getenv("ALLOW_MOCK") == "true")
+	var group sync.WaitGroup
+	for range 4 {
+		group.Go(func() { sender.Run(ctx, db) })
+	}
+	group.Go(func() {
+		for ctx.Err() == nil {
+			if err := consumer.Run(ctx, db, broker); err != nil && ctx.Err() == nil {
+				log.Printf("consumer: %v", err)
+				time.Sleep(time.Second)
+			}
+		}
+	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health.Live)
 	server := http.Server{Addr: ":8081", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	log.Fatal(server.ListenAndServe())
+	go func() {
+		if err := server.ListenAndServe(); err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	<-ctx.Done()
+	server.Close()
+	group.Wait()
 }

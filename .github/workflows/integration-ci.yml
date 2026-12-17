@@ -11,7 +11,8 @@ jobs:
       - run: docker compose up -d --build management delivery mock-receiver
       - run: sh tests/e2e/smoke.sh
       - run: node tests/e2e/registration.mjs
+      - run: node tests/e2e/delivery.mjs
       - if: failure()
-        run: docker compose logs management postgres
+        run: docker compose logs --tail 100 management postgres kafka delivery
       - if: always()
         run: docker compose down

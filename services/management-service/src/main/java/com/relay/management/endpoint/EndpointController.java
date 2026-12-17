@@ -1,6 +1,9 @@
 package com.relay.management.endpoint;
 
 import com.relay.management.security.ApiKeys;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -13,10 +16,13 @@ public class EndpointController {
     public record Patch(String url, List<String> eventTypes, Boolean enabled) {}
     public record Endpoint(UUID id, String url, boolean enabled, List<String> eventTypes) {}
 
+    public record Created(UUID id, String url, boolean enabled, List<String> eventTypes, String signingSecret) {}
+    private final JdbcTemplate db;
     private final EndpointService service;
     private final ApiKeys keys;
 
-    public EndpointController(EndpointService service, ApiKeys keys) {
+    public EndpointController(EndpointService service, ApiKeys keys, JdbcTemplate db) {
+        this.db = db;
         this.service = service;
         this.keys = keys;
     }
@@ -27,10 +33,15 @@ public class EndpointController {
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Endpoint create(@RequestHeader(value = "Authorization", required = false) String auth,
+    public ResponseEntity<Created> create(@RequestHeader(value = "Authorization", required = false) String auth,
                            @RequestBody Create request) {
-        return service.create(keys.authenticate(auth), request);
+        UUID app = keys.authenticate(auth);
+        Endpoint e = service.create(app, request);
+        String secret = db.queryForObject(
+                "SELECT signing_secret FROM management.endpoints WHERE application_id=? AND id=?",
+                String.class, app, e.id());
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(new Created(e.id(), e.url(), e.enabled(), e.eventTypes(), secret));
     }
 
     @PatchMapping("/{id}")
