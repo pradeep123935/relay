@@ -1,0 +1,20 @@
+name: Relay recovery
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.monitoring.yml
+      ENDPOINT_RPS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: sh tests/e2e/smoke.sh
+      - run: node tests/failure-scenarios/recovery.mjs
+      - if: failure()
+        run: docker compose logs --tail 70 management delivery kafka jaeger prometheus grafana
+      - if: always()
+        run: docker compose down
