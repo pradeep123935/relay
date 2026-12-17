@@ -15,14 +15,25 @@ sequenceDiagram
     M-->>F: Return enabled endpoint
 ```
 
-The key determines the application for each authenticated request. The matching query selects enabled endpoints for one application and event type. The mock receiver is independent. The following runtime flow is future work.
+The key determines the application for each authenticated request. The matching query selects enabled endpoints for one application and event type. Delivery uses the following lifecycle.
 
-## Planned delivery flow
+```mermaid
+flowchart TD
+    A[QUEUED] -->|Kafka record persisted| B[READY]
+    B --> C[RUNNING]
+    C -->|2xx| D[DELIVERED]
+    C -->|Temporary failure| E[RETRY]
+    E -->|Due| C
+    C -->|Expired lease| C
+    C -->|URL changed or disabled| F[CANCELLED]
+    C -->|Permanent or exhausted| G[FAILED]
+    G --> H[DLQ outbox]
+```
 
-1. The booking app publishes a [booking event](../../contracts/examples/booking.json). Its key identifies the application. The caller supplies no destination.
-2. Management resolves matching active subscriptions within that application. One transaction stores the event and one outbox entry per endpoint.
-3. The publisher sends [delivery jobs](../../contracts/kafka/delivery-requested.json) to relay.delivery.requested. A stable delivery ID lets the Go consumer persist each job once before committing its offset.
-4. A bounded worker pool claims due jobs under expiring leases. Workers sign the envelope, POST it to the validated destination and record each attempt. Keep signing secrets out of Kafka. Restrict the local mock exception to development.
-5. Schedule timeouts, 429 and 5xx for retry with jitter. Move exhausted jobs to relay.delivery.dlq. Accept explicit replay requests via relay.delivery.replay.
+1. POST /api/v1/events authenticates the application and validates the event type. One transaction writes the event, one job per enabled subscriber and one outbox row per job. No subscribers means zero jobs. Repeating the key never reroutes the original event.
+2. Spring Boot claims up to 50 rows with SKIP LOCKED. It publishes the job UUID as Kafka key and value, then marks the row published after acknowledgment. Unconfirmed claims become eligible again after 30 seconds.
+3. The Go consumer commits offsets after changing QUEUED jobs to READY. Duplicate records cannot reset jobs. Workers claim due jobs under 30-second leases. They read the database payload and endpoint secret, check the destination, then release database locks before the HTTP call.
+4. Each result transaction checks the lease token, updates status and writes history. Permanent failures and exhausted retries enqueue a UUID for relay.delivery.dlq. A disabled endpoint or changed URL cancels a pending attempt. Subscription edits affect future events.
+5. Delivery is at least once. If the receiver succeeds but the worker exits before recording it, another worker may send it again. Deduplicate by Webhook-Id per receiver.
 
-Delivery is at least once. Receivers should deduplicate by event ID within each subscription.
+Kafka and PostgreSQL share durable local volumes. A lost broker log after acknowledgment can strand a QUEUED job. Broker replication, reconciliation after log loss, manual replay and secret rotation are future work.

@@ -21,6 +21,17 @@ Endpoint URLs must use HTTPS without credentials or fragments. Only with ALLOW_M
 
 Invalid input or unknown event types return 400. Missing or invalid keys return 401. An unknown or foreign endpoint returns 404. Duplicate URLs and event names within one application return 409.
 
+## Events and history
+
+| Method | Route | Success | Behaviour |
+| --- | --- | --- | --- |
+| POST | /events | 202 | Supply Idempotency-Key (1–128 visible ASCII characters), registered type and JSON object data up to 256 KiB after serialization. |
+| GET | /events/{id} | 200 | Returns eventId, type and deliveryCount. |
+| GET | /deliveries?eventId={id} | 200 | Lists up to 500 jobs, newest events first. Omit the filter for all application events. |
+| GET | /deliveries/{id}/attempts | 200 | Returns chronological outcomes and HTTP statuses. |
+
+The same key with different content returns 409. Unknown event types return 400. Endpoint creation returns signingSecret once. The API stores events even when Kafka is offline. Outbox publication is enabled in Compose. For standalone Java set KAFKA_ENABLED=true and KAFKA_BROKER=localhost:9092 with Kafka running.
+
 ## Local development
 
 Run `docker compose up -d postgres` at the repository root. From this directory run `mvn spring-boot:run`. JDBC_URL defaults to jdbc:postgresql://localhost:5432/relay, user relay. Set POSTGRES_PASSWORD to match Compose if changed. Run `mvn test` for validation tests.

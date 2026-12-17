@@ -1,7 +1,7 @@
 openapi: "3.0.3"
 info:
   title: "Relay management"
-  version: "0.2.0"
+  version: "0.3.0"
 servers: [{"url":"http://localhost:8080"}]
 security: [{"bearer":[]}]
 paths:
@@ -90,11 +90,11 @@ paths:
               $ref: "#/components/schemas/CreateEndpoint"
       responses:
         '201':
-          description: "Create an endpoint with subscriptions"
+          description: "Created"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Endpoint"
+                $ref: "#/components/schemas/CreatedEndpoint"
         '400':
           description: "Invalid request or unregistered event type"
         '401':
@@ -151,6 +151,84 @@ paths:
           description: "Missing or invalid API key"
         '404':
           description: "Endpoint not found in this application"
+  /api/v1/events:
+    post:
+      summary: "Publish a registered event"
+      parameters: [{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","pattern":"^[!-~]{1,128}$"}}]
+      responses:
+        '202':
+          description: "Publish a registered event"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+        '400':
+          description: "Invalid input"
+        '401':
+          description: "Invalid key"
+        '409':
+          description: "Different event with same key"
+        '413':
+          description: "Event data over 256 KiB"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Publish"
+  /api/v1/events/{id}:
+    get:
+      summary: "Read the event receipt"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "Read the event receipt"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+        '400':
+          description: "Invalid input"
+        '401':
+          description: "Invalid key"
+        '404':
+          description: "Resource not found"
+  /api/v1/deliveries:
+    get:
+      summary: "List up to 500 deliveries"
+      parameters: [{"name":"eventId","in":"query","schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "List up to 500 deliveries"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Delivery"
+        '400':
+          description: "Invalid input"
+        '401':
+          description: "Invalid key"
+  /api/v1/deliveries/{id}/attempts:
+    get:
+      summary: "Read delivery attempts"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "Read delivery attempts"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Attempt"
+        '400':
+          description: "Invalid input"
+        '401':
+          description: "Invalid key"
+        '404':
+          description: "Resource not found"
 components:
   securitySchemes:
     bearer:
@@ -267,3 +345,87 @@ components:
           minItems: 1
           maxItems: 100
       minProperties: 1
+    CreatedEndpoint:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          description: "HTTPS without credentials or fragment. Local Compose also accepts http://mock-receiver:8082."
+        enabled:
+          type: "boolean"
+        eventTypes:
+          type: "array"
+          items:
+            type: "string"
+            maxLength: 100
+            minLength: 1
+            pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+            example: "booking.confirmed"
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+        signingSecret:
+          type: "string"
+          description: "Returned once. Use the literal UTF-8 value as the HMAC key."
+      required: ["id","url","enabled","eventTypes","signingSecret"]
+    Publish:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          maxLength: 100
+          minLength: 1
+          pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+          example: "booking.confirmed"
+        data:
+          type: "object"
+          additionalProperties: true
+      required: ["type","data"]
+    Receipt:
+      type: "object"
+      properties:
+        eventId:
+          type: "string"
+          format: "uuid"
+        type:
+          type: "string"
+        deliveryCount:
+          type: "integer"
+      required: ["eventId","type","deliveryCount"]
+    Delivery:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        eventId:
+          type: "string"
+          format: "uuid"
+        endpointId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["QUEUED","READY","RUNNING","RETRY","DELIVERED","FAILED","CANCELLED"]
+        attempts:
+          type: "integer"
+      required: ["id","eventId","endpointId","status","attempts"]
+    Attempt:
+      type: "object"
+      properties:
+        attempt:
+          type: "integer"
+        httpStatus:
+          type: "integer"
+          nullable: true
+        outcome:
+          type: "string"
+        finishedAt:
+          type: "string"
+          format: "date-time"
+      required: ["attempt","httpStatus","outcome","finishedAt"]

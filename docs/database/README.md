@@ -15,4 +15,13 @@ Both subscription foreign keys include application_id. This makes cross-applicat
 
 Creating or updating an endpoint and replacing subscriptions share a transaction. The endpoint update locks the row. A missing event type rolls back even a partial replacement. Disabling preserves the subscriptions and excludes the endpoint from matching.
 
-Future migrations will add events and the outbox. Delivery attempts and leases belong to the Go worker.
+[V3](../../services/management-service/src/main/resources/db/migration/V3__events_and_delivery.sql) provisions event storage and delivery state. The local services share a database role.
+
+| Table | Guarantee |
+| --- | --- |
+| management.events | One request key per application. Equality compares event type and JSONB data. |
+| delivery.jobs | One job per event and endpoint, with an immutable URL snapshot. |
+| delivery.attempts | One row per recorded attempt number. Null HTTP status indicates no response. |
+| management.outbox | Delivery and dead-letter notifications are retried until Kafka acknowledges them. |
+
+The endpoint signing secret is readable by the worker. Protect database access and encrypt secrets before deployment. Attempts and published rows have no automatic retention policy yet.
