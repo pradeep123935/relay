@@ -23,6 +23,28 @@ func receiver() http.Handler {
 		status := 200
 		switch r.URL.Path {
 		case "/success":
+		case "/slow":
+			time.Sleep(3 * time.Second)
+		case "/recover":
+			id := r.Header.Get("Webhook-Id")
+			mu.Lock()
+			counts[id]++
+			if counts[id] <= 3 {
+				status = 503
+			} else {
+				delete(counts, id)
+			}
+			mu.Unlock()
+		case "/once":
+			id := r.Header.Get("Webhook-Id")
+			mu.Lock()
+			counts[id]++
+			if counts[id] == 1 {
+				status = 401
+			} else {
+				delete(counts, id)
+			}
+			mu.Unlock()
 		case "/bench":
 			time.Sleep(20 * time.Millisecond)
 		case "/failure":

@@ -23,6 +23,7 @@ services:
         condition: service_started
     environment:
       WORKERS: ${WORKERS:-4}
+      ENDPOINT_RPS: ${ENDPOINT_RPS:-200}
       PGHOST: postgres
       PGUSER: relay
       PGDATABASE: relay

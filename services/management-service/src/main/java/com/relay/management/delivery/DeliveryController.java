@@ -1,6 +1,8 @@
 package com.relay.management.delivery;
 
 import com.relay.management.security.ApiKeys;
+import org.springframework.transaction.annotation.Transactional;
+import com.relay.management.outbox.TraceContext;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +23,32 @@ public class DeliveryController {
     public DeliveryController(JdbcTemplate db, ApiKeys keys) {
         this.db = db;
         this.keys = keys;
+    }
+
+    @PostMapping("/{id}/replay")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Transactional
+    public void replay(@RequestHeader(value="Authorization", required=false) String auth,
+                       @RequestHeader("Idempotency-Key") String key, @PathVariable UUID id) {
+        UUID app = keys.authenticate(auth);
+        if (!key.matches("[!-~]{1,128}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var states = db.queryForList("""
+                SELECT j.status='FAILED' AND e.enabled AND e.url=j.url FROM delivery.jobs j
+                JOIN management.endpoints e ON e.application_id=j.application_id AND e.id=j.endpoint_id
+                WHERE j.application_id=? AND j.id=? FOR UPDATE OF j
+                """, Boolean.class, app, id);
+        if (states.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        int created = db.update("""
+                INSERT INTO delivery.replays(job_id,request_key) VALUES (?,?) ON CONFLICT DO NOTHING
+                """, id, key);
+        if (created == 0) return;
+        if (!states.getFirst()) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Replay requires a failed delivery and the original enabled endpoint");
+        db.update("""
+                UPDATE delivery.jobs SET status='QUEUED',cycle_start=attempts,run_after=now()
+                WHERE id=?
+                """, id);
+        db.update("INSERT INTO management.outbox(job_id,traceparent) VALUES (?,?)", id, TraceContext.current());
     }
 
     @GetMapping

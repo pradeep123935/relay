@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"github.com/pradeep123935/relay/services/delivery-service/internal/observability"
 	"log"
 	"net/http"
 	"os"
@@ -20,6 +21,18 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	shutdown, err := observability.Init(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer shutdown()
+	limit := 200
+	if raw := os.Getenv("ENDPOINT_RPS"); raw != "" {
+		limit, err = strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > 100000 {
+			log.Fatal("invalid ENDPOINT_RPS")
+		}
+	}
 	db, err := sql.Open("postgres", "connect_timeout=5 sslmode=disable")
 	if err != nil {
 		log.Fatal(err)
@@ -41,7 +54,7 @@ func main() {
 	}
 	log.Printf("starting %d workers", workers)
 	for range workers {
-		group.Go(func() { sender.Run(ctx, db) })
+		group.Go(func() { sender.Run(ctx, db, limit) })
 	}
 	group.Go(func() {
 		for ctx.Err() == nil {
@@ -52,6 +65,7 @@ func main() {
 		}
 	})
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /metrics", observability.Metrics)
 	mux.HandleFunc("GET /health", health.Live)
 	server := http.Server{Addr: ":8081", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

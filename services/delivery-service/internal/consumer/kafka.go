@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/pradeep123935/relay/services/delivery-service/internal/observability"
+	"go.opentelemetry.io/otel/trace"
 	"log"
 	"time"
 
@@ -30,7 +32,16 @@ func Run(ctx context.Context, db *sql.DB, broker string) error {
 				log.Printf("invalid record at %d:%d", r.Partition, r.Offset)
 				continue
 			}
-			if _, err := db.ExecContext(ctx, "UPDATE delivery.jobs SET status='READY' WHERE id=$1 AND status='QUEUED'", string(r.Value)); err != nil {
+			var parent string
+			for _, header := range r.Headers {
+				if header.Key == "traceparent" {
+					parent = string(header.Value)
+				}
+			}
+			child, span := observability.Start(ctx, parent, "relay.delivery.requested consume", trace.SpanKindConsumer)
+			_, err := db.ExecContext(child, "UPDATE delivery.jobs SET status='READY',traceparent=$2 WHERE id=$1 AND status='QUEUED'", string(r.Value), observability.Parent(child))
+			span.End()
+			if err != nil {
 				return fmt.Errorf("persist delivery: %w", err)
 			}
 		}

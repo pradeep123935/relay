@@ -1,5 +1,6 @@
 package com.relay.management.event;
 
+import com.relay.management.outbox.TraceContext;
 import com.relay.management.security.ApiKeys;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -68,8 +69,8 @@ public class EventController {
                     WHERE e.application_id=? AND e.enabled AND s.event_type=?
                     RETURNING id
                 )
-                INSERT INTO management.outbox(job_id) SELECT id FROM jobs
-                """, id, app, input.type());
+                INSERT INTO management.outbox(job_id,traceparent) SELECT id, ? FROM jobs
+                """, id, app, input.type(), TraceContext.current());
         return new Receipt(id, input.type(), count);
     }
 
