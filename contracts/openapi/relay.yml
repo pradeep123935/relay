@@ -1,0 +1,10 @@
+openapi: 3.0.3
+info:
+  title: Relay management
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      responses:
+        '200':
+          description: Management process is running

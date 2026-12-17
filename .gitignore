@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.log
+*.exe
+target/
+**/bin/
+.DS_Store
+coverage.out
+/tools/mock-receiver/mock-receiver
+/services/delivery-service/worker

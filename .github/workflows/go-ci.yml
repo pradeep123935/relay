@@ -1,0 +1,17 @@
+name: Relay go
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: false
+      - run: go test -race ./...
+        working-directory: services/delivery-service
+      - run: go test -race ./...
+        working-directory: tools/mock-receiver

@@ -1,0 +1,4 @@
+{
+  "type": "booking.confirmed",
+  "data": {"bookingId": 123, "amount": 8500, "currency": "INR"}
+}

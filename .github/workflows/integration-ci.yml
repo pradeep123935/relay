@@ -1,0 +1,14 @@
+name: Relay integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker-compose.yml -f docker-compose.monitoring.yml config -q
+      - run: docker compose up -d --build management delivery mock-receiver
+      - run: sh tests/e2e/smoke.sh
+      - if: always()
+        run: docker compose down

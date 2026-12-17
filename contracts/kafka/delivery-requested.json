@@ -1,0 +1,11 @@
+{
+  "deliveryId": "dlv_101",
+  "eventId": "evt_001",
+  "endpointUrl": "http://mock-receiver:8082/flaky",
+  "type": "booking.confirmed",
+  "data": {
+    "bookingId": 123,
+    "amount": 8500,
+    "currency": "INR"
+  }
+}
