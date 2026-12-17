@@ -23,6 +23,8 @@ func receiver() http.Handler {
 		status := 200
 		switch r.URL.Path {
 		case "/success":
+		case "/bench":
+			time.Sleep(20 * time.Millisecond)
 		case "/failure":
 			status = 500
 		case "/timeout":

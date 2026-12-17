@@ -12,6 +12,7 @@ jobs:
       - run: sh tests/e2e/smoke.sh
       - run: node tests/e2e/registration.mjs
       - run: node tests/e2e/delivery.mjs
+      - run: node tests/performance/run.mjs 4
       - if: failure()
         run: docker compose logs --tail 100 management postgres kafka delivery
       - if: always()

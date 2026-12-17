@@ -22,6 +22,7 @@ services:
       management:
         condition: service_started
     environment:
+      WORKERS: ${WORKERS:-4}
       PGHOST: postgres
       PGUSER: relay
       PGDATABASE: relay

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -31,7 +32,15 @@ func main() {
 	}
 	sender := worker.NewSender(os.Getenv("WEBHOOK_HOSTS"), os.Getenv("ALLOW_MOCK") == "true")
 	var group sync.WaitGroup
-	for range 4 {
+	workers := 4
+	if raw := os.Getenv("WORKERS"); raw != "" {
+		workers, err = strconv.Atoi(raw)
+		if err != nil || workers < 1 || workers > 32 {
+			log.Fatal("WORKERS must be 1..32")
+		}
+	}
+	log.Printf("starting %d workers", workers)
+	for range workers {
 		group.Go(func() { sender.Run(ctx, db) })
 	}
 	group.Go(func() {
