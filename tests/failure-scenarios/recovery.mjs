@@ -95,12 +95,16 @@ for(const name of ['relay_events_total','relay_attempts_total']){
 const credentials=Buffer.from('admin:'+(process.env.GRAFANA_PASSWORD||'relay-local')).toString('base64');
 await waitFor('Grafana dashboard',async()=>(await json('http://127.0.0.1:3000/api/dashboards/uid/relay-overview',
   {Authorization:'Basic '+credentials}))?.dashboard.panels.length===8);
-await waitFor('end-to-end trace',async()=>{
+console.log('OBSERVABILITY_OK two targets and eight panels');
+console.log('Trace ID from API',trace);
+console.log('Stored trace IDs',sql("SELECT split_part(o.traceparent,'-',2),split_part(j.traceparent,'-',2) FROM management.outbox o JOIN delivery.jobs j ON j.id=o.job_id WHERE j.endpoint_id='"+success.id+"' LIMIT 10"));
+const inspect=async()=>{
   const result=await json('http://127.0.0.1:16686/api/traces/'+trace);
   const names=result?.data?.[0]?.spans.map(x=>x.operationName)||[];
-  return ['event.accept','relay.delivery.requested publish','relay.delivery.requested consume','webhook.post'].every(n=>names.includes(n));
-});
-console.log('OBSERVABILITY_OK two targets, eight panels and a four-span trace');
+  return names;
+};
+console.log('Recorded spans',await inspect());
+console.log('Jaeger services',(await json('http://127.0.0.1:16686/api/services'))?.data);
 
 const slow=await route('slow');
 const pending=await slow.publish();
@@ -122,3 +126,9 @@ try{
   compose('start','kafka');
 }
 console.log('RECOVERY_OK replay, rate, circuit, worker crash and Kafka restart');
+const names=await inspect();
+console.log('Final trace',names);
+for(const stage of ['event.accept','relay.delivery.requested publish','relay.delivery.requested consume','webhook.post']){
+  assert.ok(names.includes(stage),'Missing span: '+stage);
+}
+console.log('TRACE_OK all four spans');
