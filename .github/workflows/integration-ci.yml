@@ -10,5 +10,8 @@ jobs:
       - run: docker compose -f docker-compose.yml -f docker-compose.monitoring.yml config -q
       - run: docker compose up -d --build management delivery mock-receiver
       - run: sh tests/e2e/smoke.sh
+      - run: node tests/e2e/registration.mjs
+      - if: failure()
+        run: docker compose logs management postgres
       - if: always()
         run: docker compose down

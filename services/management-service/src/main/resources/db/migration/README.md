@@ -1,1 +1,1 @@
-Reserve V1 through V5 for applications and keys, endpoints and subscriptions, events, deliveries and attempts, and the transactional outbox. Add Flyway with the first migration.
+Flyway creates the management schema. V1 stores applications and API key digests. V2 stores event types, endpoints and subscriptions. Append new migrations for event ingestion and the outbox.

@@ -5,6 +5,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_DB: relay_test
+          POSTGRES_PASSWORD: relay-local
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U relay" --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      RELAY_TEST_URL: jdbc:postgresql://localhost:5432/relay_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

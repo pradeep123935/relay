@@ -2,6 +2,13 @@ name: relay
 services:
   management:
     build: ./services/management-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JDBC_URL: jdbc:postgresql://postgres:5432/relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-relay-local}
+      ALLOW_MOCK: "true"
     ports: ["127.0.0.1:8080:8080"]
   delivery:
     build: ./services/delivery-service
@@ -11,6 +18,11 @@ services:
     ports: ["127.0.0.1:8082:8082"]
   postgres:
     image: postgres:17-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     environment:
       POSTGRES_USER: relay
       POSTGRES_DB: relay

@@ -1,3 +1,12 @@
 spring:
   application:
     name: relay-management
+  datasource:
+    url: ${JDBC_URL:jdbc:postgresql://localhost:5432/relay}
+    username: relay
+    password: ${POSTGRES_PASSWORD:relay-local}
+  flyway:
+    default-schema: management
+    create-schemas: true
+relay:
+  allow-mock: ${ALLOW_MOCK:false}
