@@ -1,10 +1,269 @@
-openapi: 3.0.3
+openapi: "3.0.3"
 info:
-  title: Relay management
-  version: 0.1.0
+  title: "Relay management"
+  version: "0.2.0"
+servers: [{"url":"http://localhost:8080"}]
+security: [{"bearer":[]}]
 paths:
   /health:
     get:
+      summary: "Process health"
+      security: []
       responses:
         '200':
-          description: Management process is running
+          description: "Process health"
+  /api/v1/applications:
+    post:
+      summary: "Register a local application and issue its key once"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Registration"
+      responses:
+        '201':
+          description: "Register a local application and issue its key once"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registered"
+        '400':
+          description: "Invalid request or unregistered event type"
+    get:
+      summary: "List only the authenticated application"
+      responses:
+        '200':
+          description: "List only the authenticated application"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Application"
+        '401':
+          description: "Missing or invalid API key"
+  /api/v1/event-types:
+    post:
+      summary: "Define an event type"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventType"
+      responses:
+        '201':
+          description: "Define an event type"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventType"
+        '400':
+          description: "Invalid request or unregistered event type"
+        '401':
+          description: "Missing or invalid API key"
+        '409':
+          description: "Duplicate event type or URL"
+    get:
+      summary: "List registered event types"
+      responses:
+        '200':
+          description: "List registered event types"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/EventType"
+        '401':
+          description: "Missing or invalid API key"
+  /api/v1/endpoints:
+    post:
+      summary: "Create an endpoint with subscriptions"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEndpoint"
+      responses:
+        '201':
+          description: "Create an endpoint with subscriptions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Endpoint"
+        '400':
+          description: "Invalid request or unregistered event type"
+        '401':
+          description: "Missing or invalid API key"
+        '409':
+          description: "Duplicate event type or URL"
+    get:
+      summary: "List endpoints including disabled ones"
+      responses:
+        '200':
+          description: "List endpoints including disabled ones"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Endpoint"
+        '401':
+          description: "Missing or invalid API key"
+  /api/v1/endpoints/{id}:
+    patch:
+      summary: "Update fields and replace subscriptions if provided"
+      parameters: [{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchEndpoint"
+      responses:
+        '200':
+          description: "Update fields and replace subscriptions if provided"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Endpoint"
+        '400':
+          description: "Invalid request or unregistered event type"
+        '401':
+          description: "Missing or invalid API key"
+        '404':
+          description: "Endpoint not found in this application"
+        '409':
+          description: "Duplicate event type or URL"
+    delete:
+      summary: "Disable the endpoint and retain subscriptions"
+      parameters: [{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '204':
+          description: "Disable the endpoint and retain subscriptions"
+        '400':
+          description: "Invalid request or unregistered event type"
+        '401':
+          description: "Missing or invalid API key"
+        '404':
+          description: "Endpoint not found in this application"
+components:
+  securitySchemes:
+    bearer:
+      type: "http"
+      scheme: "bearer"
+  schemas:
+    Registration:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          maxLength: 100
+          minLength: 1
+      required: ["name"]
+    Application:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+          maxLength: 100
+          minLength: 1
+      required: ["id","name"]
+    Registered:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+          maxLength: 100
+          minLength: 1
+        apiKey:
+          type: "string"
+          description: "Returned only on creation"
+      required: ["id","name","apiKey"]
+    EventType:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          maxLength: 100
+          minLength: 1
+          pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+          example: "booking.confirmed"
+      required: ["name"]
+    CreateEndpoint:
+      type: "object"
+      properties:
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          description: "HTTPS without credentials or fragment. Local Compose also accepts http://mock-receiver:8082."
+        eventTypes:
+          type: "array"
+          items:
+            type: "string"
+            maxLength: 100
+            minLength: 1
+            pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+            example: "booking.confirmed"
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+      required: ["url","eventTypes"]
+    Endpoint:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          description: "HTTPS without credentials or fragment. Local Compose also accepts http://mock-receiver:8082."
+        enabled:
+          type: "boolean"
+        eventTypes:
+          type: "array"
+          items:
+            type: "string"
+            maxLength: 100
+            minLength: 1
+            pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+            example: "booking.confirmed"
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+      required: ["id","url","enabled","eventTypes"]
+    PatchEndpoint:
+      type: "object"
+      properties:
+        url:
+          type: "string"
+          format: "uri"
+          maxLength: 2048
+          description: "HTTPS without credentials or fragment. Local Compose also accepts http://mock-receiver:8082."
+        enabled:
+          type: "boolean"
+        eventTypes:
+          type: "array"
+          items:
+            type: "string"
+            maxLength: 100
+            minLength: 1
+            pattern: "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$"
+            example: "booking.confirmed"
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+      minProperties: 1

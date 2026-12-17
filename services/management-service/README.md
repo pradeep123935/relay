@@ -1,3 +1,28 @@
-# Management service
+# Management API
 
-Run `mvn test` or `mvn spring-boot:run` from here. GET `/health` listens on 8080. Add application-scoped event types and subscription validation before exposing event ingestion.
+Java 21, Spring Boot, JDBC and PostgreSQL. Start with the [PowerShell walkthrough](../../README.md) or import the [OpenAPI contract](../../contracts/openapi/relay.yml).
+
+## HTTP routes
+
+Use the prefix `/api/v1` and JSON bodies. Registration is open for local development. All other routes below require `Authorization: Bearer <apiKey>`. The key selects the application. GET /health is public and outside the prefix.
+
+| Method | Route | Success | Behaviour |
+| --- | --- | --- | --- |
+| POST | /applications | 201 | Supply name (1–100 characters). Returns id, name and apiKey once. |
+| GET | /applications | 200 | Returns only the caller's application without its key. |
+| POST | /event-types | 201 | Supply name, e.g. booking.confirmed. Use lowercase dotted segments starting with a letter, at most 100 characters total. |
+| GET | /event-types | 200 | Lists registered names in alphabetical order. |
+| POST | /endpoints | 201 | Supply url and eventTypes. Requires 1–100 distinct registered names. |
+| GET | /endpoints | 200 | Includes disabled endpoints and their subscriptions. |
+| PATCH | /endpoints/{id} | 200 | Supply url, enabled or eventTypes. A provided list replaces all subscriptions atomically. |
+| DELETE | /endpoints/{id} | 204 | Disables the endpoint. Its URL stays reserved. |
+
+Endpoint URLs must use HTTPS without credentials or fragments. Only with ALLOW_MOCK=true is http://mock-receiver:8082 allowed. URL syntax checks occur during registration. A future sender must separately enforce network destination and redirect restrictions.
+
+Invalid input or unknown event types return 400. Missing or invalid keys return 401. An unknown or foreign endpoint returns 404. Duplicate URLs and event names within one application return 409.
+
+## Local development
+
+Run `docker compose up -d postgres` at the repository root. From this directory run `mvn spring-boot:run`. JDBC_URL defaults to jdbc:postgresql://localhost:5432/relay, user relay. Set POSTGRES_PASSWORD to match Compose if changed. Run `mvn test` for validation tests.
+
+For the PostgreSQL suite set `$env:RELAY_TEST_URL = 'jdbc:postgresql://localhost:5432/relay_test'` in PowerShell before running Maven. Use a separate existing database writable by relay. The tests apply migrations and create test data. Java CI provisions this database automatically.
