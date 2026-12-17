@@ -1,0 +1,93 @@
+[
+  {
+    "trial": "Baseline",
+    "job": 154496931541,
+    "workers": 4,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 221.86032776409803,
+    "accept_p95_ms": 61.033923549999976,
+    "accept_p99_ms": 114.33969911,
+    "completed_per_s": 49.751924466628275,
+    "p95_ms": 3431.9656499999996,
+    "p99_ms": 3770.78624
+  },
+  {
+    "trial": "A",
+    "job": 154499612041,
+    "workers": 4,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 235.18000139332392,
+    "accept_p95_ms": 63.45458215,
+    "accept_p99_ms": 81.37796929999999,
+    "completed_per_s": 79.93599791100593,
+    "p95_ms": 1996.39285,
+    "p99_ms": 2012.5200499999999
+  },
+  {
+    "trial": "A",
+    "job": 154499612041,
+    "workers": 1,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 307.97392813347545,
+    "accept_p95_ms": 45.919612799999996,
+    "accept_p99_ms": 56.873780289999914,
+    "completed_per_s": 36.17899739857934,
+    "p95_ms": 5624.566899999999,
+    "p99_ms": 5829.82024
+  },
+  {
+    "trial": "A",
+    "job": 154499612041,
+    "workers": 8,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 219.92217753187725,
+    "accept_p95_ms": 65.33780905,
+    "accept_p99_ms": 89.9301249499999,
+    "completed_per_s": 57.63081173718717,
+    "p95_ms": 3268.2104,
+    "p99_ms": 3278.16816
+  },
+  {
+    "trial": "B",
+    "job": 154500858903,
+    "workers": 4,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 273.08813014113156,
+    "accept_p95_ms": 49.83292339999999,
+    "accept_p99_ms": 105.2241370399999,
+    "completed_per_s": 101.28932874717762,
+    "p95_ms": 1473.2852,
+    "p99_ms": 1500.50042
+  },
+  {
+    "trial": "B",
+    "job": 154500858903,
+    "workers": 1,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 405.1828176769702,
+    "accept_p95_ms": 32.26155059999999,
+    "accept_p99_ms": 40.21077374,
+    "completed_per_s": 37.982346122042024,
+    "p95_ms": 5507.7862,
+    "p99_ms": 5696.51326
+  },
+  {
+    "trial": "B",
+    "job": 154500858903,
+    "workers": 8,
+    "accepted": 240,
+    "completed": 240,
+    "accepted_per_s": 224.87450435562755,
+    "accept_p95_ms": 80.13491059999997,
+    "accept_p99_ms": 93.68546749999999,
+    "completed_per_s": 98.63886585032046,
+    "p95_ms": 1550.989,
+    "p99_ms": 1558.47514
+  }
+]
