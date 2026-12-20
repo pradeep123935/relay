@@ -19,7 +19,7 @@ NETWORK = "tracepilot-observability"
 
 def endpoints(scope):
     i = PORTS[scope]
-    return {"prometheus": 9090+i, "loki": 3100+i, "jaeger": 16686+i, "forward": 24224+i}
+    return {"prometheus": 9094 if scope=="runweave" else 9090+i, "loki": 3100+i, "jaeger": 16686+i, "forward": 24224+i}
 
 
 def write(name, text):

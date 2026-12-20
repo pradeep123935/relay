@@ -3,7 +3,7 @@ import time
 import urllib.request as http
 from urllib.parse import urlencode
 from uuid import uuid4
-from stack import PROJECT, endpoints
+from stack import PROJECT, endpoints, write
 import sys
 
 ports = endpoints("shared" if "shared" in sys.argv else PROJECT)
@@ -36,13 +36,17 @@ if PROJECT=="relay":
     app=send(base+"applications",{"name":"Probe-"+trace})
     headers["Authorization"]="Bearer "+app["apiKey"]
     send(base+"event-types",{"name":"probe.created"},headers)
+    send(base+"endpoints",{"url":"http://mock-receiver:8082/success","eventTypes":["probe.created"]},headers)
     send(base+"events",{"type":"probe.created","data":{"probe":True}},headers)
 elif PROJECT=="ledgerflow":
     headers["Authorization"]="Bearer demo-operator"
-    send("http://127.0.0.1:8090/api/v1/customers",{"name":"Probe"},headers)
+    buyer=send("http://127.0.0.1:8090/api/v1/customers",{"name":"Probe"},headers)
+    send("http://127.0.0.1:8090/api/v1/accounts",{"customerId":buyer["id"],"kind":"WALLET"},
+         {**headers,"Idempotency-Key":uuid4().hex})
 else:
     send("http://127.0.0.1:8100/v1/runs",{"orderId":"Probe","quantity":1,"unitPricePaise":1,
         "steps":["QUOTE"],"maxAttempts":2,"delaySeconds":0},headers)
+write("trace",trace)
 print("PASS request",PROJECT,trace,flush=True)
 until(lambda: query("jaeger","/api/traces/"+trace)["data"][0]["spans"])
 print("PASS trace",trace,flush=True)
@@ -52,3 +56,9 @@ print("PASS correlated logs",flush=True)
 targets=until(lambda: (r if (r:=query("prometheus","/api/v1/query",query='up{project="'+PROJECT+'"} == 1')["data"]["result"])
     and len(r)==(1 if PROJECT=="runweave" else 3) else None))
 print("PASS metrics",[x["metric"]["component"] for x in targets])
+
+if PROJECT!="runweave":
+    rows=until(lambda: query("prometheus","/api/v1/query",
+        query='kafka_consumergroup_lag{project="'+PROJECT+'",component="lag"}')["data"]["result"])
+    assert all("consumergroup" in x["metric"] and "topic" in x["metric"] for x in rows)
+    print("PASS Kafka partition samples",len(rows))
