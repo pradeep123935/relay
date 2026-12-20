@@ -64,7 +64,14 @@ public class TraceContext extends OncePerRequestFilter {
         }
         Span span = start(request.getHeader("traceparent"), path.endsWith("/replay") ? "delivery.replay" : "event.accept", SpanKind.SERVER);
         try (var scope = span.makeCurrent()) {
-            response.setHeader("X-Trace-Id", span.getSpanContext().getTraceId());
+            String traceId = span.getSpanContext().getTraceId();
+            String correlation = request.getHeader("X-Correlation-ID");
+            if (correlation == null || !correlation.matches("[a-zA-Z0-9._:-]{1,96}")) correlation = traceId;
+            response.setHeader("X-Correlation-ID", correlation);
+            response.setHeader("X-Trace-Id", traceId);
+            org.slf4j.LoggerFactory.getLogger(TraceContext.class).atInfo()
+                    .addKeyValue("trace_id", traceId).addKeyValue("correlation_id", correlation)
+                    .log("Relay event request");
             chain.doFilter(request, response);
             span.setAttribute("http.response.status_code", response.getStatus());
         } finally {

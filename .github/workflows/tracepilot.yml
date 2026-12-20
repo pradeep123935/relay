@@ -1,0 +1,19 @@
+name: TracePilot
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  observability:
+    timeout-minutes: 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tracepilot/stack.py standalone config
+      - run: python tracepilot/stack.py shared config
+      - run: python tracepilot/stack.py connected config
+      - run: python tracepilot/stack.py standalone up
+      - run: python tracepilot/smoke.py
+      - if: failure()
+        run: python tracepilot/stack.py standalone ps; python tracepilot/stack.py standalone logs
+      - if: always()
+        run: python tracepilot/stack.py standalone down
